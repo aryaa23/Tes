@@ -1,0 +1,291 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SISO - Sistem Stock Opname Digital (Real-time Cloud Sync)</title>
+    <!-- Tailwind CSS (Wajib Internet untuk memuat Desain/Style) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons (Wajib Internet untuk memuat Icon) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Desain kustom scrollbar untuk estetika UI */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- HEADER -->
+    <header class="bg-indigo-900 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-white text-indigo-900 p-2 rounded-lg shadow-inner">
+                    <i data-lucide="cloud-lightning" class="w-6 h-6 animate-pulse text-indigo-600"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight flex items-center gap-1.5">
+                        SISO Cloud
+                    </h1>
+                    <p class="text-xs text-indigo-200">Sinkronisasi Stock Opname Real-time</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-3">
+                <!-- Real-time Status Connection Badge -->
+                <div id="connection-status">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                        <span class="w-2 h-2 mr-1.5 bg-amber-500 rounded-full animate-ping"></span>
+                        Menghubungkan...
+                    </span>
+                </div>
+                
+                <div class="hidden md:flex items-center space-x-2 text-sm bg-indigo-950 px-3 py-1.5 rounded-lg border border-indigo-800">
+                    <i data-lucide="shield-user" class="w-4 h-4 text-indigo-300"></i>
+                    <span id="user-id-badge" class="font-mono text-xs text-indigo-100">Menyiapkan Sesi...</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 pb-24">
+
+        <!-- COLLAPSIBLE MULTI-USER INFO BAR -->
+        <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-3.5 mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-sm text-indigo-900">
+            <div class="flex items-start space-x-3">
+                <div class="p-1.5 bg-indigo-100 text-indigo-800 rounded-lg mt-0.5 md:mt-0">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <p class="font-semibold">Sesi Kolaborasi Aktif</p>
+                    <p class="text-xs text-indigo-700">Semua perubahan stok fisik yang Anda input akan langsung terlihat oleh semua perangkat yang menggunakan ID App ini secara instan.</p>
+                </div>
+            </div>
+            <div class="w-full md:w-auto bg-white px-3 py-1.5 rounded-lg border border-indigo-100 font-mono text-xs flex justify-between md:justify-start items-center gap-2">
+                <span class="text-slate-400 font-sans">ID Petugas Anda:</span>
+                <span id="user-id-badge-full" class="font-bold text-slate-800 select-all">Mencari...</span>
+            </div>
+        </div>
+
+        <!-- TAB NAVIGATION -->
+        <div class="flex bg-white rounded-xl shadow-sm p-1.5 mb-6 border border-slate-100">
+            <button onclick="switchTab('dashboard')" id="tab-dashboard" class="flex-1 py-2.5 px-3 rounded-lg text-sm font-semibold flex items-center justify-center space-x-2 transition-all bg-indigo-50 text-indigo-700">
+                <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">Ringkasan</span>
+            </button>
+            <button onclick="switchTab('audit')" id="tab-audit" class="flex-1 py-2.5 px-3 rounded-lg text-sm font-semibold flex items-center justify-center space-x-2 transition-all text-slate-600 hover:bg-slate-50">
+                <i data-lucide="barcode" class="w-4 h-4"></i>
+                <span>Mulai Opname</span>
+            </button>
+            <button onclick="switchTab('database')" id="tab-database" class="flex-1 py-2.5 px-3 rounded-lg text-sm font-semibold flex items-center justify-center space-x-2 transition-all text-slate-600 hover:bg-slate-50">
+                <i data-lucide="list-todo" class="w-4 h-4"></i>
+                <span>Daftar Produk</span>
+            </button>
+            <button onclick="switchTab('export')" id="tab-export" class="flex-1 py-2.5 px-3 rounded-lg text-sm font-semibold flex items-center justify-center space-x-2 transition-all text-slate-600 hover:bg-slate-50">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">Laporan / Ekspor</span>
+            </button>
+        </div>
+
+        <!-- ================== SECTION: DASHBOARD ================== -->
+        <section id="section-dashboard" class="space-y-6">
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
+                    <span class="text-slate-500 text-xs font-semibold uppercase tracking-wider">Total Item Cloud</span>
+                    <div class="flex items-baseline justify-between mt-2">
+                        <span id="stat-total-items" class="text-2xl font-bold text-slate-900">...</span>
+                        <span class="text-xs text-slate-400">SKU</span>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
+                    <span class="text-slate-500 text-xs font-semibold uppercase tracking-wider">Sudah Diperiksa</span>
+                    <div class="flex items-baseline justify-between mt-2">
+                        <span id="stat-checked" class="text-2xl font-bold text-emerald-600">...</span>
+                        <span id="stat-progress-pct" class="text-xs bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full font-bold">0%</span>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
+                    <span class="text-slate-500 text-xs font-semibold uppercase tracking-wider">Selisih Cocok</span>
+                    <div class="flex items-baseline justify-between mt-2">
+                        <span id="stat-match" class="text-2xl font-bold text-slate-700">...</span>
+                        <span class="text-xs text-emerald-600 font-semibold flex items-center"><i data-lucide="check-circle" class="w-3 h-3 mr-1"></i> Sesuai</span>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
+                    <span class="text-slate-500 text-xs font-semibold uppercase tracking-wider">Total Selisih</span>
+                    <div class="flex items-baseline justify-between mt-2">
+                        <span id="stat-discrepancy" class="text-2xl font-bold text-rose-600">...</span>
+                        <span class="text-xs text-rose-600 font-semibold flex items-center"><i data-lucide="alert-triangle" class="w-3 h-3 mr-1"></i> Bermasalah</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress Card -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                <h3 class="text-sm font-semibold text-slate-700 mb-3">Kemajuan Sensus Fisik Terkini</h3>
+                <div class="w-full bg-slate-100 rounded-full h-4 overflow-hidden mb-2">
+                    <div id="progress-bar-fill" class="bg-indigo-600 h-4 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-xs text-slate-500">
+                    <span id="progress-text">Menghubungkan ke server awan...</span>
+                    <span id="progress-pct-large" class="font-bold text-indigo-600">0% Selesai</span>
+                </div>
+            </div>
+
+            <!-- Discrepancy Breakdown -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Selisih Kurang -->
+                <div class="bg-rose-50 border border-rose-100 p-5 rounded-xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <h4 class="font-bold text-rose-800 flex items-center text-sm">
+                            <i data-lucide="minus-circle" class="w-4 h-4 mr-1.5"></i> Selisih Kurang (Stok Fisik &lt; Sistem)
+                        </h4>
+                        <span id="badge-minus-count" class="bg-rose-100 text-rose-800 text-xs px-2.5 py-0.5 rounded-full font-bold">0 Item</span>
+                    </div>
+                    <div class="max-h-60 overflow-y-auto space-y-2 pr-1" id="list-selisih-kurang">
+                        <p class="text-xs text-rose-600 italic">Memuat data dari cloud...</p>
+                    </div>
+                </div>
+
+                <!-- Selisih Lebih -->
+                <div class="bg-blue-50 border border-blue-100 p-5 rounded-xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <h4 class="font-bold text-blue-800 flex items-center text-sm">
+                            <i data-lucide="plus-circle" class="w-4 h-4 mr-1.5"></i> Selisih Lebih (Stok Fisik &gt; Sistem)
+                        </h4>
+                        <span id="badge-plus-count" class="bg-blue-100 text-blue-800 text-xs px-2.5 py-0.5 rounded-full font-bold">0 Item</span>
+                    </div>
+                    <div class="max-h-60 overflow-y-auto space-y-2 pr-1" id="list-selisih-lebih">
+                        <p class="text-xs text-blue-600 italic">Memuat data dari cloud...</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================== SECTION: AUDIT SCANNER (INTERAKTIF) ================== -->
+        <section id="section-audit" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                
+                <!-- Left Panel: Scan & Select Product -->
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                        <h3 class="font-bold text-slate-800 mb-4 flex items-center">
+                            <i data-lucide="scan-line" class="w-5 h-5 text-indigo-600 mr-2"></i> Input / Scan Barcode
+                        </h3>
+                        
+                        <!-- Scanner Simulation Interface -->
+                        <div class="bg-slate-900 rounded-lg p-4 mb-4 text-center text-white relative overflow-hidden group">
+                            <div class="absolute inset-x-0 top-1/2 h-0.5 bg-red-500 shadow-[0_0_8px_#f43f5e] animate-pulse"></div>
+                            <div class="relative z-10 py-8">
+                                <i data-lucide="camera" class="w-10 h-10 mx-auto text-slate-400 mb-2"></i>
+                                <p class="text-xs text-slate-300">Gunakan simulator pemindai di bawah ini</p>
+                            </div>
+                        </div>
+
+                        <!-- Scan Simulation Select -->
+                        <div class="space-y-3">
+                            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide">Pilih Produk atau Masukkan Barcode</label>
+                            <div class="flex space-x-2">
+                                <select id="scanner-select" class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <option value="">-- Menghubungkan database... --</option>
+                                </select>
+                                <button onclick="triggerSimulateScan()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center space-x-1.5 transition-colors">
+                                    <i data-lucide="scan" class="w-4 h-4"></i>
+                                    <span>Scan</span>
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-slate-400 italic">Pilih produk di atas dan tekan "Scan" untuk mensimulasikan pemindaian fisik barang di tempat.</p>
+                        </div>
+                    </div>
+
+                    <!-- Shortcut Quick Stats -->
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Informasi Sinkronisasi</h4>
+                        <div class="grid grid-cols-2 gap-4 text-center">
+                            <div class="bg-slate-50 p-3 rounded-lg">
+                                <span class="text-xs text-slate-500 block">Total SKU Terdata</span>
+                                <span class="text-lg font-bold text-slate-800" id="scan-sys-total">0</span>
+                            </div>
+                            <div class="bg-slate-50 p-3 rounded-lg">
+                                <span class="text-xs text-slate-500 block">Belum Di-Audit</span>
+                                <span class="text-lg font-bold text-amber-600" id="scan-sys-pending">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Panel: Data Verification and Counting -->
+                <div class="lg:col-span-3">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 h-full flex flex-col justify-between">
+                        
+                        <!-- Empty State -->
+                        <div id="audit-empty-state" class="py-16 text-center">
+                            <div class="w-16 h-16 bg-indigo-50 text-indigo-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <i data-lucide="search-check" class="w-8 h-8"></i>
+                            </div>
+                            <h4 class="font-bold text-slate-700 mb-1">Siap Memulai Audit</h4>
+                            <p class="text-sm text-slate-400 max-w-sm mx-auto">Silakan pilih produk pada panel kiri atau scan barcode produk untuk memverifikasi data fisik secara real-time.</p>
+                        </div>
+
+                        <!-- Active Audit Interface -->
+                        <div id="audit-active-panel" class="hidden space-y-6">
+                            <!-- Product Identification Header -->
+                            <div class="border-b border-slate-100 pb-4 flex justify-between items-start">
+                                <div>
+                                    <span id="audit-item-sku" class="text-xs bg-slate-100 text-slate-700 font-mono px-2 py-1 rounded">SKU-0000</span>
+                                    <h3 id="audit-item-name" class="text-xl font-bold text-slate-900 mt-1">Nama Produk</h3>
+                                    <p class="text-xs text-slate-500 mt-0.5">Kategori: <span id="audit-item-category" class="font-semibold text-indigo-600">Umum</span></p>
+                                </div>
+                                <div id="audit-item-status-badge" class="bg-amber-100 text-amber-800 text-xs px-2.5 py-1 rounded-full font-bold uppercase">
+                                    Belum Diperiksa
+                                </div>
+                            </div>
+
+                            <!-- System Stock Reference Info -->
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                                    <span class="text-xs text-slate-500 font-semibold uppercase block">Stok Sistem (S)</span>
+                                    <div class="flex items-baseline space-x-1 mt-1">
+                                        <span id="audit-item-system-stock" class="text-3xl font-extrabold text-slate-700">0</span>
+                                        <span class="text-xs text-slate-400">Unit</span>
+                                    </div>
+                                    <span class="text-[10px] text-slate-400 italic mt-1 block">*Jumlah tercatat di database digital</span>
+                                </div>
+                                <div class="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100">
+                                    <span class="text-xs text-indigo-600 font-semibold uppercase block">Stok Fisik Terkalkulasi (F)</span>
+                                    <div class="flex items-baseline space-x-1 mt-1">
+                                        <span id="audit-item-live-physical" class="text-3xl font-extrabold text-indigo-700">0</span>
+                                        <span class="text-xs text-indigo-500">Unit</span>
+                                    </div>
+                                    <div class="mt-1 flex items-center">
+                                        <span id="audit-item-live-diff" class="text-xs font-bold text-slate-500">Selisih: 0</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Dynamic Audit Calculator Interface -->
+                            <div class="space-y-3">
+                                <label class="block text-sm font-semibold text-slate-700">Input Jumlah Fisik Hasil Hitung:</label>
+                                <div class="flex items-center space-x-3">
+                                    <button onclick="adjustPhysicalCount(-10)" class="w-12 h-12 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-lg transition-colors flex items-center justify-center">-10</button>
+                                    <button onclick="adjustPhysicalCount(-1)" class="w-12 h-12 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-lg transition-colors flex items-center justify-center">-1</button>
+                                    <input type="number" id="audit-physical-input" class="flex-1 text-center font-bold text-2xl h-12 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white" min="0" placeholder="0">
+                                    <button onclick="adjustPhysicalCount(1)" class="w-12 h-12 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-lg transition-colors flex items-center justify-center">+1</button>
+                                    <button onclick="adjustPhysicalCount(10)" class="w-12 h-12 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-lg transition-colors flex items-center justify-center">+10</button>
+                                </div>
+                            </div>
+
+                            <!-- Notes / Discrepancy Causes -->
+                            <div 
